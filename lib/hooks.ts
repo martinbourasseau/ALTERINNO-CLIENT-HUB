@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useStore } from "./store";
-import { canAccessWorkspace, visibleFiles } from "./permissions";
+import { ZONE_BASE, canAccessWorkspace, isClient, visibleFiles, zoneOf } from "./permissions";
 import type { User, Workspace } from "./types";
 
 export function useHydrated() {
@@ -28,7 +28,9 @@ export function useWorkspace(): { ws: Workspace | null; user: User | null } {
   const user = useCurrentUser();
   const active = useStore((s) => s.activeWorkspaceId);
   const workspaces = useStore((s) => s.workspaces);
-  const id = user?.role === "client" ? user.workspaceId : active;
+  let id = isClient(user?.role) ? user!.workspaceId : active;
+  // Espace actif non autorisé pour ce profil (ex. après changement de rôle) : premier espace autorisé.
+  if (user && !isClient(user.role) && (!id || !canAccessWorkspace(user, id))) id = Object.keys(workspaces).find((k) => canAccessWorkspace(user, k)) ?? null;
   const ws = id && canAccessWorkspace(user, id) ? workspaces[id] ?? null : null;
   return { ws, user };
 }
@@ -40,7 +42,7 @@ export function useVisibleFiles() {
 
 export function useBase() {
   const user = useCurrentUser();
-  return user?.role === "consultant" ? "/consultant" : "/espace";
+  return user ? ZONE_BASE[zoneOf(user.role)] : "/espace";
 }
 
 export function useStorage() {

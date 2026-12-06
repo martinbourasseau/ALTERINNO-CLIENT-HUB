@@ -4,7 +4,14 @@
  * chaque entité est rattachée à un `workspaceId` (un espace client isolé).
  */
 
+/** Côté auteur d'un contenu : le client ou l'équipe Alterinno. */
 export type Role = "client" | "consultant";
+
+/** Rôles applicatifs. En production, lus côté serveur (table profiles + company_members). */
+export type AppRole = "super_admin" | "consultant" | "client_admin" | "client_member";
+
+/** Zone de l'application vers laquelle un rôle est aiguillé. */
+export type Zone = "admin" | "consultant" | "client";
 
 export type FileKind = "pdf" | "docx" | "xlsx" | "pptx" | "png" | "jpg";
 
@@ -12,7 +19,9 @@ export type ID = string;
 
 export interface User {
   id: ID;
-  role: Role;
+  role: AppRole;
+  status?: "actif" | "invité" | "désactivé";
+  lastSeenAt?: string;
   firstName: string;
   lastName: string;
   email: string;
@@ -20,7 +29,7 @@ export interface User {
   company?: string;
   /** Pour un client : l'espace auquel il est rattaché. */
   workspaceId?: ID;
-  /** Pour un consultant : les espaces qu'il est autorisé à administrer. */
+  /** Pour un consultant : les espaces qui lui sont attribués. */
   workspaceIds?: ID[];
   avatarColor: "teal" | "sun" | "berry" | "ink";
 }
@@ -186,4 +195,17 @@ export interface Workspace {
   activity: ActivityEvent[];
   sessions: DeviceSession[];
   notificationPrefs: Record<string, boolean>;
+}
+
+export interface AuditEntry {
+  id: ID;
+  at: string;
+  actor: string;
+  actorRole: AppRole;
+  action: string;
+  target: string;
+  workspaceId?: ID;
+  /** Résultat du contrôle d'autorisation (simulé côté serveur dans la démo). */
+  outcome: "autorisé" | "refusé";
+  category: "document" | "utilisateur" | "entreprise" | "attribution" | "rendez-vous" | "mission" | "connexion" | "partage";
 }

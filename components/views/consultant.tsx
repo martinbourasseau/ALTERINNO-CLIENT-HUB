@@ -52,7 +52,7 @@ export function ConsultantOverview() {
       <PageHeader
         title={`Bonjour ${user.firstName}.`}
         description="Pilotage des espaces clients Alterinno. Choisissez un client pour administrer ses dossiers, son parcours et ses rendez-vous."
-        actions={<Button variant="primary" icon={<Plus className="size-4" />} onClick={() => router.push("/consultant/clients?nouveau=1")}>Créer un espace client</Button>}
+        actions={<Badge tone="neutral">{list.length} entreprise(s) attribuée(s)</Badge>}
       />
       <section className="mb-6 grid grid-cols-2 overflow-hidden rounded-xl border border-line bg-white lg:grid-cols-4">
         {kpis.map((k, i) => (
@@ -167,9 +167,8 @@ export function ClientsView() {
   return (
     <>
       <PageHeader
-        title="Clients"
-        description="Chaque client dispose d'un espace isolé. Vous n'accédez qu'aux espaces qui vous sont attribués."
-        actions={<Button variant="primary" icon={<Plus className="size-4" />} onClick={() => setOpen(true)}>Créer un espace client</Button>}
+        title="Mes clients"
+        description="Les entreprises qui vous sont attribuées par l'administration Alterinno. Les autres espaces ne vous sont pas accessibles."
       />
       <div className="overflow-x-auto rounded-xl border border-line bg-white">
         {list.length === 0 ? <EmptyState icon={<Users className="size-5" />} title="Aucun client" text="Créez un premier espace client." /> : (

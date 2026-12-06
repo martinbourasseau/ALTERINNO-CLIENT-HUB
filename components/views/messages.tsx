@@ -8,6 +8,7 @@ import { Avatar, Button, EASE, Field, IconButton, Input, Modal, PageHeader, Text
 import { ACCEPT_ATTR, validateFile } from "@/lib/files";
 import { fmtDate, fmtRelative, fmtTime, uid } from "@/lib/format";
 import { useWorkspace } from "@/lib/hooks";
+import { isStaff, sideOf } from "@/lib/permissions";
 import { useStore } from "@/lib/store";
 
 export function MessagesView() {
@@ -54,7 +55,7 @@ export function MessagesView() {
 
   const submit = () => {
     if (!active || (!body.trim() && !attachment)) return;
-    send(ws.id, active.id, user.role, me, body.trim() || "Pièce jointe", attachment ?? undefined);
+    send(ws.id, active.id, sideOf(user.role), me, body.trim() || "Pièce jointe", attachment ?? undefined);
     setBody("");
     setAttachment(null);
   };
@@ -64,7 +65,7 @@ export function MessagesView() {
     const id = uid("cv");
     patch(ws.id, (w) => ({
       conversations: [
-        { id, workspaceId: ws.id, subject: nSubject.trim(), consultant: user.role === "consultant" ? me : "Claire Morel", unread: 0, messages: [{ id: uid("msg"), authorRole: user.role, authorName: me, body: nBody.trim(), sentAt: new Date().toISOString() }] },
+        { id, workspaceId: ws.id, subject: nSubject.trim(), consultant: isStaff(user.role) ? me : "Claire Morel", unread: 0, messages: [{ id: uid("msg"), authorRole: sideOf(user.role), authorName: me, body: nBody.trim(), sentAt: new Date().toISOString() }] },
         ...w.conversations,
       ],
     }));
@@ -88,7 +89,7 @@ export function MessagesView() {
     <>
       <PageHeader
         title="Messagerie"
-        description={user.role === "consultant" ? `Échanges avec ${ws.contactName} (${ws.company}).` : "Vos échanges avec l'équipe Alterinno qui vous accompagne."}
+        description={isStaff(user.role) ? `Échanges avec ${ws.contactName} (${ws.company}).` : "Vos échanges avec l'équipe Alterinno qui vous accompagne."}
         actions={<Button variant="primary" icon={<MessageSquarePlus className="size-4" />} onClick={() => setNewOpen(true)}>Nouvelle conversation</Button>}
       />
       <div className="flex h-[calc(100dvh-260px)] min-h-[520px] overflow-hidden rounded-xl border border-line bg-white">
@@ -114,7 +115,7 @@ export function MessagesView() {
                       </span>
                       <span className="block truncate text-[12.5px] font-medium text-ink-soft">{c.subject}</span>
                       <span className="mt-0.5 flex items-center gap-2">
-                        <span className="line-clamp-1 flex-1 text-[12px] text-mute">{last.authorRole === user.role ? "Vous : " : ""}{last.body}</span>
+                        <span className="line-clamp-1 flex-1 text-[12px] text-mute">{last.authorRole === sideOf(user.role) ? "Vous : " : ""}{last.body}</span>
                         {c.unread > 0 && <span className="num rounded-full bg-berry px-1.5 text-[10.5px] font-semibold leading-[17px] text-white">{c.unread}</span>}
                       </span>
                     </span>
@@ -136,7 +137,7 @@ export function MessagesView() {
                 <Avatar name={active.consultant} color="berry" size={34} />
                 <div className="min-w-0">
                   <p className="truncate font-display text-[14.5px] font-semibold">{active.subject}</p>
-                  <p className="text-[12px] text-mute">{user.role === "consultant" ? `avec ${ws.contactName}` : `${active.consultant} · Alterinno`}</p>
+                  <p className="text-[12px] text-mute">{isStaff(user.role) ? `avec ${ws.contactName}` : `${active.consultant} · Alterinno`}</p>
                 </div>
               </header>
               <div className="flex-1 space-y-5 overflow-auto bg-paper/50 px-4 py-5 sm:px-6">
@@ -145,7 +146,7 @@ export function MessagesView() {
                     <p className="text-center text-[11.5px] font-semibold first-letter:uppercase text-mute">{g.day}</p>
                     <AnimatePresence initial={false}>
                       {g.items.map((m) => {
-                        const mine = m.authorRole === user.role;
+                        const mine = m.authorRole === sideOf(user.role);
                         return (
                           <motion.div key={m.id} initial={{ opacity: 0, y: 8, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={{ duration: 0.25, ease: EASE }} className={cx("flex gap-2.5", mine && "flex-row-reverse")}>
                             {!mine && <Avatar name={m.authorName} color={m.authorRole === "consultant" ? "berry" : "teal"} size={28} />}
@@ -213,7 +214,7 @@ export function MessagesView() {
                       }
                     }}
                     rows={1}
-                    placeholder={`Écrire à ${user.role === "consultant" ? ws.contactName : active.consultant}…`}
+                    placeholder={`Écrire à ${isStaff(user.role) ? ws.contactName : active.consultant}…`}
                     aria-label="Votre message"
                     className="max-h-40 min-h-8 flex-1 resize-none bg-transparent py-1.5 text-[13.5px] outline-none [field-sizing:content]"
                   />

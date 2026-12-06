@@ -1,4 +1,5 @@
 import type {
+  AuditEntry,
   ActionItem,
   Appointment,
   Conversation,
@@ -24,26 +25,15 @@ export const CONSULTANT_NAME = "Claire Morel";
 
 export const DEMO_USERS: User[] = [
   {
-    id: "u-sophie",
-    role: "client",
-    firstName: "Sophie",
-    lastName: "Lemaire",
-    email: "sophie.lemaire@atelier-ravel.fr",
-    title: "Directrice générale",
-    company: "Atelier Ravel",
-    workspaceId: "ws-ravel",
-    avatarColor: "teal",
-  },
-  {
-    id: "u-julien",
-    role: "client",
-    firstName: "Julien",
-    lastName: "Garnier",
-    email: "j.garnier@cooperative-ondine.fr",
-    title: "Président",
-    company: "Coopérative Ondine",
-    workspaceId: "ws-ondine",
-    avatarColor: "sun",
+    id: "u-lucie",
+    role: "super_admin",
+    firstName: "Lucie",
+    lastName: "",
+    email: "lucie@alterinno.fr",
+    title: "Direction — Alterinno",
+    company: "Alterinno",
+    avatarColor: "ink",
+    status: "actif",
   },
   {
     id: "u-claire",
@@ -55,6 +45,79 @@ export const DEMO_USERS: User[] = [
     company: "Alterinno",
     workspaceIds: ["ws-ravel", "ws-ondine"],
     avatarColor: "berry",
+    status: "actif",
+  },
+  {
+    id: "u-thomas",
+    role: "consultant",
+    firstName: "Thomas",
+    lastName: "Petit",
+    email: "thomas.petit@alterinno.fr",
+    title: "Consultant formateur",
+    company: "Alterinno",
+    workspaceIds: ["ws-ravel", "ws-lisiere"],
+    avatarColor: "sun",
+    status: "actif",
+  },
+  {
+    id: "u-sophie",
+    role: "client_admin",
+    firstName: "Sophie",
+    lastName: "Lemaire",
+    email: "sophie.lemaire@atelier-ravel.fr",
+    title: "Directrice générale",
+    company: "Atelier Ravel",
+    workspaceId: "ws-ravel",
+    avatarColor: "teal",
+    status: "actif",
+  },
+  {
+    id: "u-marc",
+    role: "client_member",
+    firstName: "Marc",
+    lastName: "Delorme",
+    email: "marc.delorme@atelier-ravel.fr",
+    title: "Chef d'atelier",
+    company: "Atelier Ravel",
+    workspaceId: "ws-ravel",
+    avatarColor: "teal",
+    status: "actif",
+  },
+  {
+    id: "u-nadia",
+    role: "client_member",
+    firstName: "Nadia",
+    lastName: "Benali",
+    email: "nadia.benali@atelier-ravel.fr",
+    title: "Responsable RH",
+    company: "Atelier Ravel",
+    workspaceId: "ws-ravel",
+    avatarColor: "teal",
+    status: "invité",
+  },
+  {
+    id: "u-julien",
+    role: "client_admin",
+    firstName: "Julien",
+    lastName: "Garnier",
+    email: "j.garnier@cooperative-ondine.fr",
+    title: "Président",
+    company: "Coopérative Ondine",
+    workspaceId: "ws-ondine",
+    avatarColor: "sun",
+    status: "actif",
+  },
+  {
+    id: "u-camille",
+    role: "client_admin",
+    firstName: "Camille",
+    lastName: "Roy",
+    email: "camille.roy@maison-lisiere.fr",
+    title: "Gérante",
+    company: "Maison Lisière",
+    workspaceId: "ws-lisiere",
+    avatarColor: "berry",
+    status: "actif",
   },
 ];
 
@@ -489,11 +552,86 @@ function ondine(): Workspace {
   };
 }
 
+/* ------------------------------------------------------------------ */
+/*  Espace 3 — Maison Lisière (suivie par Thomas Petit, pas par Claire) */
+/* ------------------------------------------------------------------ */
+
+function lisiere(): Workspace {
+  const W = "ws-lisiere";
+  const base = ondine();
+  const folders: Folder[] = [
+    folder(W, "l-01", "01 — Accompagnement stratégique", null, 20, "client", "teal"),
+    folder(W, "l-02", "02 — Documents administratifs", null, 20),
+    folder(W, "l-05", "05 — Formation", null, 15, "client", "berry"),
+    folder(W, "l-07", "07 — Ressources partagées", null, 20, "readonly"),
+  ];
+  const files = makeFiles(
+    W,
+    {
+      "l-01": [["Note de cadrage — transmission de l'entreprise.pdf"]],
+      "l-02": [["Proposition d'accompagnement.pdf"], ["Kbis.pdf", { client: true }]],
+      "l-05": [["Programme — management de proximité.pdf"]],
+      "l-07": [["Guide de l'espace client.pdf"]],
+    },
+    "Thomas Petit",
+    "Camille Roy",
+  );
+  return {
+    ...base,
+    id: W,
+    slug: "maison-lisiere",
+    company: "Maison Lisière",
+    sector: "Hôtellerie-restauration — 22 salariés",
+    contactName: "Camille Roy",
+    mission: "Préparer la transmission et faire monter le second en compétences",
+    missionProgress: 8,
+    archiveBytes: 40 * 1024 ** 2,
+    createdAt: iso(-20),
+    folders,
+    files,
+    actions: [{ id: `${W}-a1`, workspaceId: W, title: "Lister les responsabilités à transmettre", description: "Première version à partager avant l'atelier.", owner: "Camille Roy", dueDate: iso(6), priority: "haute", status: "todo", stepKey: "eclairer" }],
+    goals: [],
+    appointments: [{ id: "la1", workspaceId: W, date: iso(5, 9, 30), durationMin: 120, type: "Sur site", consultant: "Thomas Petit", objective: "Atelier de lancement", status: "confirmé" }],
+    conversations: [{ id: "lc1", workspaceId: W, subject: "Lancement de l'accompagnement", consultant: "Thomas Petit", unread: 0, messages: [{ id: "lm1", authorRole: "consultant", authorName: "Thomas Petit", body: "Bonjour Camille, votre espace est prêt. À jeudi pour l'atelier de lancement.", sentAt: iso(-3, 9, 0) }] }],
+    notifications: [],
+    contactRequests: [],
+    activity: [{ id: "le1", workspaceId: W, actor: "Lucie", verb: "a créé l'espace", target: "Maison Lisière", at: iso(-20, 10, 0) }],
+    sessions: [],
+  };
+}
+
 export function seedWorkspaces(): Record<string, Workspace> {
   const r = ravel();
   // Volume total affiché ≈ 2,4 Go : documents listés + versions et archives.
   const listed = r.files.reduce((s, f) => s + f.size, 0);
   r.archiveBytes = Math.max(0, Math.round(2.4 * 1024 ** 3) - listed);
   const o = ondine();
-  return { [r.id]: r, [o.id]: o };
+  const l = lisiere();
+  return { [r.id]: r, [o.id]: o, [l.id]: l };
+}
+
+export function seedAudit(): AuditEntry[] {
+  const rows: [number, number, string, AuditEntry["actorRole"], string, string, string | undefined, AuditEntry["category"], AuditEntry["outcome"]][] = [
+    [0, 8.9, CONSULTANT_NAME, "consultant", "Dépôt de document", "Schéma de gouvernance.png", "ws-ravel", "document", "autorisé"],
+    [0, 8.5, "Lucie", "super_admin", "Connexion", "Google", undefined, "connexion", "autorisé"],
+    [-1, 18, "Sophie Lemaire", "client_admin", "Consultation de document", "Feuille de route stratégique 2027.pdf", "ws-ravel", "document", "autorisé"],
+    [-1, 17.5, "Marc Delorme", "client_member", "Tentative d'accès", "Espace Coopérative Ondine", "ws-ondine", "connexion", "refusé"],
+    [-2, 11.2, CONSULTANT_NAME, "consultant", "Mise à jour", "Plan d'action global.xlsx", "ws-ravel", "document", "autorisé"],
+    [-2, 9, "Lucie", "super_admin", "Invitation envoyée", "nadia.benali@atelier-ravel.fr", "ws-ravel", "utilisateur", "autorisé"],
+    [-4, 16.3, "Thomas Petit", "consultant", "Partage avec le client", "Évaluation à chaud — session 1.xlsx", "ws-ravel", "partage", "autorisé"],
+    [-4, 9, "Julien Garnier", "client_admin", "Dépôt de document", "Statuts de la coopérative.pdf", "ws-ondine", "document", "autorisé"],
+    [-9, 14, "Lucie", "super_admin", "Attribution consultant", "Thomas Petit → Maison Lisière", "ws-lisiere", "attribution", "autorisé"],
+    [-20, 10, "Lucie", "super_admin", "Création d'espace client", "Maison Lisière", "ws-lisiere", "entreprise", "autorisé"],
+  ];
+  return rows.map(([d, h, actor, actorRole, action, target, workspaceId, category, outcome], i) => ({
+    id: `au-${i}`,
+    at: iso(d, Math.floor(h), Math.round((h % 1) * 60)),
+    actor,
+    actorRole,
+    action,
+    target,
+    workspaceId,
+    category,
+    outcome,
+  }));
 }

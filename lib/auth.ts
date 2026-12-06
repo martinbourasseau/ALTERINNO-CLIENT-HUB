@@ -12,6 +12,9 @@
  *   - `proxy.ts` vérifie alors la signature au lieu de la simple présence du cookie
  */
 
+import type { AppRole } from "./types";
+import { zoneOf } from "./permissions";
+
 export type AuthMethod = "google" | "apple" | "password";
 
 export interface SignInInput {
@@ -20,12 +23,14 @@ export interface SignInInput {
   password?: string;
   remember?: boolean;
   /** Démo uniquement : choisir le profil à ouvrir. */
-  demoProfile?: "client" | "consultant";
+  demoProfile?: DemoProfile;
 }
+
+export type DemoProfile = "super_admin" | "consultant" | "client_admin" | "client_member";
 
 export interface SessionInfo {
   userId: string;
-  role: "client" | "consultant";
+  role: AppRole;
   method: AuthMethod;
   remember: boolean;
   startedAt: string;
@@ -40,9 +45,11 @@ export interface AuthProvider {
 
 export const SESSION_COOKIE = "ach_session";
 
-const DEMO_ACCOUNTS = {
-  client: { userId: "u-sophie", role: "client" as const },
-  consultant: { userId: "u-claire", role: "consultant" as const },
+export const DEMO_ACCOUNTS: Record<DemoProfile, { userId: string; role: AppRole; email: string }> = {
+  super_admin: { userId: "u-lucie", role: "super_admin", email: "lucie@alterinno.fr" },
+  consultant: { userId: "u-claire", role: "consultant", email: "claire.morel@alterinno.fr" },
+  client_admin: { userId: "u-sophie", role: "client_admin", email: "sophie.lemaire@atelier-ravel.fr" },
+  client_member: { userId: "u-marc", role: "client_member", email: "marc.delorme@atelier-ravel.fr" },
 };
 
 function setCookie(value: string | null, remember: boolean) {
@@ -66,14 +73,14 @@ export class DemoAuthProvider implements AuthProvider {
       if (!input.email || !/^\S+@\S+\.\S+$/.test(input.email)) throw new Error("Saisissez une adresse e-mail valide.");
       if (!input.password || input.password.length < 4) throw new Error("Saisissez votre mot de passe.");
     }
-    const account = DEMO_ACCOUNTS[input.demoProfile ?? "client"];
+    const account = DEMO_ACCOUNTS[input.demoProfile ?? "client_admin"];
     const session: SessionInfo = {
       ...account,
       method: input.method,
       remember: !!input.remember,
       startedAt: new Date().toISOString(),
     };
-    setCookie(account.role, session.remember);
+    setCookie(zoneOf(account.role), session.remember);
     return session;
   }
 

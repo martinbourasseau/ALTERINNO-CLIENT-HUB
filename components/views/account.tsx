@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { Avatar, Badge, Button, DemoNote, Field, Input, PageHeader, Panel, Toggle, cx, toast } from "@/components/ui";
 import { fmtDate, fmtRelative } from "@/lib/format";
 import { useCurrentUser, useWorkspace } from "@/lib/hooks";
+import { isClient } from "@/lib/permissions";
 import { useStore } from "@/lib/store";
 import type { User } from "@/lib/types";
 
@@ -54,7 +55,7 @@ export function ProfileView() {
               Importer une photo
             </Button>
           </div>
-          {ws && user.role === "client" && (
+          {ws && isClient(user.role) && (
             <dl className="mt-6 space-y-2 border-t border-line pt-4 text-[12.5px]">
               <div className="flex justify-between"><dt className="text-mute">Espace</dt><dd className="font-mono text-[12px]">{ws.slug}</dd></div>
               <div className="flex justify-between"><dt className="text-mute">Créé le</dt><dd>{fmtDate(ws.createdAt)}</dd></div>

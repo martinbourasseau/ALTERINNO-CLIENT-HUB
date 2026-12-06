@@ -1,5 +1,7 @@
 "use client";
 
+import { isStaff } from "@/lib/permissions";
+
 import { Explorer } from "@/components/files/explorer";
 import { PageHeader } from "@/components/ui";
 import { useWorkspace } from "@/lib/hooks";
@@ -9,9 +11,9 @@ export function FoldersView() {
   return (
     <>
       <PageHeader
-        title={user?.role === "consultant" ? "Dossiers" : "Mes dossiers"}
+        title={isStaff(user?.role) ? "Dossiers" : "Mes dossiers"}
         description={
-          user?.role === "consultant"
+          isStaff(user?.role)
             ? `Arborescence complète de l'espace ${ws?.company ?? ""}, documents internes compris.`
             : "L'ensemble de vos répertoires, organisés par Alterinno. Glissez un fichier sur un dossier pour le déplacer, clic droit pour plus d'actions."
         }

@@ -8,6 +8,7 @@ import { FileGlyph } from "@/components/files/file-visuals";
 import { Avatar, Badge, Button, EASE, EmptyState, Field, Input, Modal, PageHeader, Panel, Progress, Select, Textarea, cx, toast } from "@/components/ui";
 import { fmtDate } from "@/lib/format";
 import { useBase, useVisibleFiles, useWorkspace } from "@/lib/hooks";
+import { isStaff } from "@/lib/permissions";
 import { useStore } from "@/lib/store";
 import type { Goal, StepKey } from "@/lib/types";
 
@@ -32,7 +33,7 @@ export function JourneyView() {
   }, [step]);
 
   if (!ws || !user || !step) return null;
-  const consultant = user.role === "consultant";
+  const consultant = isStaff(user.role);
   const overall = Math.round(ws.steps.reduce((s, x) => s + x.progress, 0) / ws.steps.length);
   const stepFiles = step.fileIds.map((id) => files.find((f) => f.id === id)).filter(Boolean) as typeof files;
   const stepActions = ws.actions.filter((a) => a.stepKey === step.key);
@@ -230,7 +231,7 @@ export function GoalsView() {
   const upsert = useStore((s) => s.upsertGoal);
   const [edit, setEdit] = useState<Partial<Goal> | null>(null);
   if (!ws || !user) return null;
-  const consultant = user.role === "consultant";
+  const consultant = isStaff(user.role);
   const reached = ws.goals.filter((g) => g.current >= 100).length;
 
   const save = () => {

@@ -1,5 +1,11 @@
 import {
   Activity,
+  FileUp,
+  History,
+  KeyRound,
+  ListChecks,
+  UserCog,
+  UsersRound,
   Bell,
   BookOpenCheck,
   Building2,
@@ -54,6 +60,7 @@ export const CLIENT_NAV: NavGroup[] = [
     label: "Compte",
     items: [
       { href: "/espace/profil", label: "Mon profil", icon: UserRound },
+      { href: "/espace/equipe", label: "Mon équipe", icon: UsersRound },
       { href: "/espace/parametres", label: "Paramètres", icon: Settings },
       { href: "/espace/securite", label: "Sécurité", icon: ShieldCheck },
     ],
@@ -65,7 +72,7 @@ export const CONSULTANT_NAV: NavGroup[] = [
     label: "Pilotage Alterinno",
     items: [
       { href: "/consultant", label: "Vue d'ensemble", icon: Activity },
-      { href: "/consultant/clients", label: "Clients", icon: Building2 },
+      { href: "/consultant/clients", label: "Mes clients", icon: Building2 },
       { href: "/consultant/demandes", label: "Demandes de contact", icon: Inbox, badge: "requests" },
     ],
   },
@@ -96,3 +103,48 @@ export function findNav(pathname: string, groups: NavGroup[]) {
         if (!best || item.href.length > best.item.href.length) best = { group, item };
   return best;
 }
+
+export const ADMIN_NAV: NavGroup[] = [
+  {
+    label: "Administration",
+    items: [
+      { href: "/admin", label: "Tableau de bord", icon: LayoutDashboard },
+      { href: "/admin/entreprises", label: "Entreprises", icon: Building2 },
+      { href: "/admin/utilisateurs", label: "Utilisateurs", icon: UserCog },
+      { href: "/admin/consultants", label: "Consultants", icon: UsersRound },
+    ],
+  },
+  {
+    label: "Documents",
+    items: [
+      { href: "/admin/documents", label: "Explorateur global", icon: FolderTree },
+      { href: "/admin/depot", label: "Dépôt de documents", icon: FileUp },
+      { href: "/admin/partages", label: "Visibilité et partages", icon: Share2 },
+    ],
+  },
+  {
+    label: "Accompagnement",
+    items: [
+      { href: "/admin/missions", label: "Missions", icon: ListChecks },
+      { href: "/admin/parcours", label: "Suivi d'accompagnement", icon: BookOpenCheck },
+      { href: "/admin/plan-action", label: "Plans d'action", icon: KanbanSquare },
+      { href: "/admin/rendez-vous", label: "Rendez-vous", icon: CalendarDays },
+    ],
+  },
+  {
+    label: "Communication",
+    items: [
+      { href: "/admin/messagerie", label: "Messagerie", icon: MessageSquare },
+      { href: "/admin/demandes", label: "Demandes de contact", icon: Inbox, badge: "requests" },
+      { href: "/admin/notifications", label: "Notifications", icon: Bell },
+    ],
+  },
+  {
+    label: "Contrôle",
+    items: [
+      { href: "/admin/historique", label: "Historique des opérations", icon: History },
+      { href: "/admin/securite", label: "Rôles et sécurité", icon: KeyRound },
+      { href: "/admin/profil", label: "Mon profil", icon: UserRound },
+    ],
+  },
+];

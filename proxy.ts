@@ -10,7 +10,7 @@ export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const role = request.cookies.get("ach_session")?.value;
 
-  const needs = pathname.startsWith("/consultant") ? "consultant" : pathname.startsWith("/espace") ? "client" : null;
+  const needs = pathname.startsWith("/admin") ? "admin" : pathname.startsWith("/consultant") ? "consultant" : pathname.startsWith("/espace") ? "client" : null;
   if (!needs) return NextResponse.next();
 
   if (!role) {
@@ -19,11 +19,12 @@ export function proxy(request: NextRequest) {
     return NextResponse.redirect(url);
   }
   if (role !== needs) {
-    return NextResponse.redirect(new URL(role === "consultant" ? "/consultant" : "/espace", request.url));
+    const home = role === "admin" ? "/admin" : role === "consultant" ? "/consultant" : "/espace";
+    return NextResponse.redirect(new URL(home, request.url));
   }
   return NextResponse.next();
 }
 
 export const config = {
-  matcher: ["/espace/:path*", "/consultant/:path*"],
+  matcher: ["/espace/:path*", "/consultant/:path*", "/admin/:path*"],
 };

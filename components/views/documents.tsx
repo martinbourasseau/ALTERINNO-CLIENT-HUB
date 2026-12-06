@@ -9,6 +9,7 @@ import { Badge, EmptyState, IconButton, PageHeader, Panel, Toggle, cx, toast } f
 import { formatBytes, KIND_STYLE } from "@/lib/files";
 import { fmtDate, fmtRelative } from "@/lib/format";
 import { useBase, useVisibleFiles, useWorkspace } from "@/lib/hooks";
+import { isStaff, isClient, sideOf } from "@/lib/permissions";
 import { useStore } from "@/lib/store";
 import type { FileKind } from "@/lib/types";
 
@@ -30,13 +31,13 @@ export function DocumentsView() {
   }, [files, kind, origin, q]);
 
   if (!ws || !user) return null;
-  const myUploads = files.filter((f) => f.ownerRole === user.role).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 4);
+  const myUploads = files.filter((f) => f.ownerRole === sideOf(user.role)).sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 4);
 
   return (
     <>
       <PageHeader
-        title={user.role === "consultant" ? "Documents et dépôt" : "Mes documents"}
-        description={user.role === "consultant" ? `Tous les documents de l'espace ${ws.company}, y compris les documents internes.` : "Tous les documents de votre espace, quel que soit leur dossier. Déposez ici les pièces à transmettre à Alterinno."}
+        title={isStaff(user.role) ? "Documents et dépôt" : "Mes documents"}
+        description={isStaff(user.role) ? `Tous les documents de l'espace ${ws.company}, y compris les documents internes.` : "Tous les documents de votre espace, quel que soit leur dossier. Déposez ici les pièces à transmettre à Alterinno."}
       />
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_400px]">
         <Panel
@@ -61,7 +62,7 @@ export function DocumentsView() {
             {[
               ["all", "Toutes origines"],
               ["alterinno", "Partagés par Alterinno"],
-              ["client", user.role === "client" ? "Déposés par moi" : "Déposés par le client"],
+              ["client", isClient(user.role) ? "Déposés par moi" : "Déposés par le client"],
             ].map(([v, l]) => (
               <button key={v} onClick={() => setOrigin(v as typeof origin)} className={cx("rounded-md px-2.5 py-1 font-medium", origin === v ? "bg-teal-wash text-teal-deep" : "text-mute hover:text-ink")}>
                 {l}
@@ -98,7 +99,7 @@ export function DocumentsView() {
           <Panel title={<span className="flex items-center gap-2 font-display text-[14.5px] font-semibold"><Upload className="size-4 text-teal-deep" /> Déposer des documents</span>}>
             <UploadPanel compact />
           </Panel>
-          <Panel title={user.role === "client" ? "Mes derniers dépôts" : "Derniers dépôts Alterinno"} bodyClassName="p-0">
+          <Panel title={isClient(user.role) ? "Mes derniers dépôts" : "Derniers dépôts Alterinno"} bodyClassName="p-0">
             {myUploads.length === 0 ? (
               <p className="px-5 py-6 text-[13px] text-mute">Aucun dépôt pour le moment.</p>
             ) : (
@@ -125,7 +126,7 @@ export function SharesView() {
   const base = useBase();
   const setShared = useStore((s) => s.setFileShared);
   if (!ws || !user) return null;
-  const consultant = user.role === "consultant";
+  const consultant = isStaff(user.role);
 
   const fromAlterinno = files.filter((f) => f.ownerRole === "consultant" && f.sharedWithClient).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const fromClient = files.filter((f) => f.ownerRole === "client").sort((a, b) => b.createdAt.localeCompare(a.createdAt));

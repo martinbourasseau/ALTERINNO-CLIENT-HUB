@@ -34,11 +34,13 @@ import { auth } from "@/lib/auth";
 import { formatBytes } from "@/lib/files";
 import { fmtRelative } from "@/lib/format";
 import { useCurrentUser, useHydrated, useStorage, useVisibleFiles, useWorkspace } from "@/lib/hooks";
-import { routeAllowed } from "@/lib/permissions";
+import { ROLE_LABEL, ZONE_BASE, canAccessWorkspace, isStaff, routeAllowed, zoneOf } from "@/lib/permissions";
+import type { Zone } from "@/lib/types";
+import type { DemoProfile } from "@/lib/auth";
 import { useStore } from "@/lib/store";
-import { CLIENT_NAV, CONSULTANT_NAV, findNav, type NavGroup } from "./nav";
+import { ADMIN_NAV, CLIENT_NAV, CONSULTANT_NAV, findNav, type NavGroup } from "./nav";
 
-export function AppShell({ role, children }: { role: "client" | "consultant"; children: ReactNode }) {
+export function AppShell({ zone: role, children }: { zone: Zone; children: ReactNode }) {
   const hydrated = useHydrated();
   const session = useStore((s) => s.session);
   const router = useRouter();
@@ -55,7 +57,7 @@ export function AppShell({ role, children }: { role: "client" | "consultant"; ch
       return;
     }
     if (!routeAllowed(session.role, pathname)) {
-      router.replace(session.role === "consultant" ? "/consultant" : "/espace");
+      router.replace(ZONE_BASE[zoneOf(session.role)]);
       return;
     }
     const t = setTimeout(() => setReady(true), 350);
@@ -75,9 +77,15 @@ export function AppShell({ role, children }: { role: "client" | "consultant"; ch
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  if (!hydrated || !session || session.role !== role || !ready) return <BootScreen />;
+  if (!hydrated || !session || zoneOf(session.role) !== role || !ready) return <BootScreen />;
 
-  const nav = role === "consultant" ? CONSULTANT_NAV : CLIENT_NAV;
+  const nav =
+    role === "admin"
+      ? ADMIN_NAV
+      : role === "consultant"
+        ? CONSULTANT_NAV
+        : // Le membre client n'a pas accès à la gestion de l'équipe.
+          CLIENT_NAV.map((g) => ({ ...g, items: g.items.filter((i) => session.role === "client_admin" || i.href !== "/espace/equipe") }));
 
   return (
     <div className="min-h-dvh bg-white">
@@ -127,15 +135,16 @@ export function AppShell({ role, children }: { role: "client" | "consultant"; ch
 function useBadges() {
   const { ws, user } = useWorkspace();
   const workspaces = useStore((s) => s.workspaces);
+  const mine = Object.values(workspaces).filter((w) => canAccessWorkspace(user, w.id));
   return {
     // Les compteurs « non lus » du prototype sont ceux du client.
-    messages: user?.role === "client" ? ws?.conversations.reduce((s, c) => s + c.unread, 0) ?? 0 : 0,
+    messages: !isStaff(user?.role) ? ws?.conversations.reduce((s, c) => s + c.unread, 0) ?? 0 : 0,
     notifications: ws?.notifications.filter((n) => !n.read).length ?? 0,
-    requests: Object.values(workspaces).reduce((s, w) => s + w.contactRequests.filter((r) => r.status === "nouvelle").length, 0),
+    requests: mine.reduce((s, w) => s + w.contactRequests.filter((r) => r.status === "nouvelle").length, 0),
   };
 }
 
-function Sidebar({ nav, role, forceFull, onClose }: { nav: NavGroup[]; role: "client" | "consultant"; forceFull?: boolean; onClose?: () => void }) {
+function Sidebar({ nav, role, forceFull, onClose }: { nav: NavGroup[]; role: Zone; forceFull?: boolean; onClose?: () => void }) {
   const pathname = usePathname();
   const user = useCurrentUser();
   const { ws } = useWorkspace();
@@ -148,10 +157,10 @@ function Sidebar({ nav, role, forceFull, onClose }: { nav: NavGroup[]; role: "cl
   return (
     <div className="flex h-full flex-col">
       <div className="flex h-16 shrink-0 items-center justify-between px-5">
-        <Link href={role === "consultant" ? "/consultant" : "/espace"} className={full} aria-label="Accueil">
+        <Link href={ZONE_BASE[role]} className={full} aria-label="Accueil">
           <Logo height={30} />
         </Link>
-        <Link href={role === "consultant" ? "/consultant" : "/espace"} className={cx(railOnly, "-ml-1.5")} aria-label="Accueil">
+        <Link href={ZONE_BASE[role]} className={cx(railOnly, "-ml-1.5")} aria-label="Accueil">
           <LogoMark size={30} />
         </Link>
         {onClose && (
@@ -161,7 +170,7 @@ function Sidebar({ nav, role, forceFull, onClose }: { nav: NavGroup[]; role: "cl
         )}
       </div>
 
-      {role === "consultant" && <WorkspaceSwitcher full={full} railOnly={railOnly} />}
+      {role !== "client" && <WorkspaceSwitcher full={full} railOnly={railOnly} />}
 
       <nav className="flex-1 overflow-y-auto px-3 pb-4 pt-2" aria-label="Navigation principale">
         {nav.map((group) => (
@@ -206,7 +215,7 @@ function Sidebar({ nav, role, forceFull, onClose }: { nav: NavGroup[]; role: "cl
           {user && <Avatar name={`${user.firstName} ${user.lastName}`} color={user.avatarColor} size={34} />}
           <div className="min-w-0 flex-1">
             <p className="truncate font-display text-[13.5px] font-semibold text-ink">{user?.firstName} {user?.lastName}</p>
-            <p className="truncate text-[12px] text-mute">{role === "consultant" ? "Alterinno" : ws?.company}</p>
+            <p className="truncate text-[12px] text-mute">{role === "client" ? ws?.company : user ? ROLE_LABEL[user.role] : ""}</p>
           </div>
           <button onClick={signOut} className="rounded-md p-1.5 text-mute transition-colors hover:bg-white hover:text-berry" aria-label="Déconnexion" title="Déconnexion">
             <LogOut className="size-4" />
@@ -228,8 +237,8 @@ function WorkspaceSwitcher({ full, railOnly }: { full: string; railOnly: string 
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useClickOutside(ref, () => setOpen(false));
-  const list = (user?.workspaceIds ?? []).map((id) => workspaces[id]).filter(Boolean);
-  const current = active ? workspaces[active] : null;
+  const list = Object.values(workspaces).filter((w) => canAccessWorkspace(user, w.id));
+  const current = useWorkspace().ws;
 
   return (
     <div ref={ref} className="relative px-3 pb-2">
@@ -262,7 +271,7 @@ function WorkspaceSwitcher({ full, railOnly }: { full: string; railOnly: string 
               <li key={w.id}>
                 <button
                   role="option"
-                  aria-selected={w.id === active}
+                  aria-selected={w.id === current?.id}
                   onClick={() => {
                     setActive(w.id);
                     setOpen(false);
@@ -274,13 +283,13 @@ function WorkspaceSwitcher({ full, railOnly }: { full: string; railOnly: string 
                     <span className="block truncate text-[13px] font-semibold text-ink">{w.company}</span>
                     <span className="block truncate text-[11.5px] text-mute">{w.contactName}</span>
                   </span>
-                  {w.id === active && <Check className="size-4 text-teal-deep" />}
+                  {w.id === current?.id && <Check className="size-4 text-teal-deep" />}
                 </button>
               </li>
             ))}
             <li className="mt-1 border-t border-line pt-1">
-              <Link href="/consultant/clients?nouveau=1" onClick={() => setOpen(false)} className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-[13px] font-semibold text-teal-deep hover:bg-mist">
-                + Créer un espace client
+              <Link href={user?.role === "super_admin" ? "/admin/entreprises?nouveau=1" : "/consultant/clients"} onClick={() => setOpen(false)} className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-[13px] font-semibold text-teal-deep hover:bg-mist">
+                {user?.role === "super_admin" ? "+ Créer un espace client" : "Voir mes clients"}
               </Link>
             </li>
           </motion.ul>
@@ -292,7 +301,7 @@ function WorkspaceSwitcher({ full, railOnly }: { full: string; railOnly: string 
 
 /* ------------------------------ Header ------------------------------- */
 
-function Header({ nav, role, onMenu, onSearch }: { nav: NavGroup[]; role: "client" | "consultant"; onMenu: () => void; onSearch: () => void }) {
+function Header({ nav, role, onMenu, onSearch }: { nav: NavGroup[]; role: Zone; onMenu: () => void; onSearch: () => void }) {
   const pathname = usePathname();
   const found = findNav(pathname, nav);
   const { ws } = useWorkspace();
@@ -305,8 +314,8 @@ function Header({ nav, role, onMenu, onSearch }: { nav: NavGroup[]; role: "clien
       </button>
       <div className="min-w-0 flex-1">
         <nav aria-label="Fil d'Ariane" className="hidden items-center gap-1 text-[12px] text-mute sm:flex">
-          <span>{role === "consultant" ? "Alterinno" : "Espace privé"}</span>
-          {role === "consultant" && ws && found?.group.label === "Espace du client" && (
+          <span>{role === "client" ? "Espace privé" : "Alterinno"}</span>
+          {role !== "client" && ws && found?.group.label === "Espace du client" && (
             <>
               <ChevronRight className="size-3" />
               <span>{ws.company}</span>
@@ -367,7 +376,7 @@ function NotificationsMenu() {
   useClickOutside(ref, () => setOpen(false));
   if (!ws) return null;
   const unread = ws.notifications.filter((n) => !n.read).length;
-  const base = user?.role === "consultant" ? "/consultant" : "/espace";
+  const base = user ? ZONE_BASE[zoneOf(user.role)] : "/espace";
   const items = [...ws.notifications].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 6);
 
   return (
@@ -441,7 +450,7 @@ export function useSignOut() {
   };
 }
 
-function UserMenu({ role }: { role: "client" | "consultant" }) {
+function UserMenu({ role }: { role: Zone }) {
   const user = useCurrentUser();
   const setSession = useStore((s) => s.setSession);
   const resetDemo = useStore((s) => s.resetDemo);
@@ -451,21 +460,29 @@ function UserMenu({ role }: { role: "client" | "consultant" }) {
   const ref = useRef<HTMLDivElement>(null);
   useClickOutside(ref, () => setOpen(false));
   if (!user) return null;
-  const base = role === "consultant" ? "/consultant" : "/espace";
+  const base = ZONE_BASE[role];
 
-  const switchRole = async () => {
-    const next = role === "client" ? "consultant" : "client";
+  const switchRole = async (next: DemoProfile) => {
+    setOpen(false);
     const s = await auth.signIn({ method: "password", email: "demo@alterinno.fr", password: "demo", remember: true, demoProfile: next });
     setSession(s);
-    router.replace(next === "consultant" ? "/consultant" : "/espace");
+    router.replace(ZONE_BASE[zoneOf(s.role)]);
   };
+  const profiles: { id: DemoProfile; label: string }[] = [
+    { id: "super_admin", label: "Lucie — administratrice" },
+    { id: "consultant", label: "Claire Morel — consultante" },
+    { id: "client_admin", label: "Sophie Lemaire — client admin" },
+    { id: "client_member", label: "Marc Delorme — client membre" },
+  ];
 
   const links = [
     { href: `${base}/profil`, label: "Mon profil", icon: UserRound },
-    ...(role === "client"
+    ...(role === "admin"
+      ? [{ href: "/admin/securite", label: "Rôles et sécurité", icon: ShieldCheck }]
+      : role === "client"
       ? [
-          { href: "/espace/parametres", label: "Paramètres", icon: Settings },
-          { href: "/espace/securite", label: "Sécurité", icon: ShieldCheck },
+          { href: `${base}/parametres`, label: "Paramètres", icon: Settings },
+          { href: `${base}/securite`, label: "Sécurité", icon: ShieldCheck },
         ]
       : []),
   ];
@@ -489,7 +506,7 @@ function UserMenu({ role }: { role: "client" | "consultant" }) {
               <p className="font-display text-[14px] font-semibold">{user.firstName} {user.lastName}</p>
               <p className="truncate text-[12.5px] text-mute">{user.email}</p>
               <div className="mt-2">
-                <Badge tone={role === "consultant" ? "berry" : "teal"}>{role === "consultant" ? "Consultant Alterinno" : "Client"}</Badge>
+                <Badge tone={role === "admin" ? "ink" : role === "consultant" ? "berry" : "teal"}>{ROLE_LABEL[user.role]}</Badge>
               </div>
             </div>
             <div className="my-1 h-px bg-line" />
@@ -499,10 +516,12 @@ function UserMenu({ role }: { role: "client" | "consultant" }) {
               </Link>
             ))}
             <div className="my-1 h-px bg-line" />
-            <button onClick={switchRole} className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-[13px] text-ink-soft hover:bg-mist hover:text-ink">
-              {role === "client" ? <Briefcase className="size-4" /> : <ArrowLeftRight className="size-4" />}
-              {role === "client" ? "Basculer vers l'espace consultant (démo)" : "Voir l'espace client (démo)"}
-            </button>
+            <p className="px-3 pb-1 pt-1.5 text-[11px] font-semibold text-mute">Changer de profil (démo)</p>
+            {profiles.filter((p) => p.id !== user.role).map((p) => (
+              <button key={p.id} onClick={() => switchRole(p.id)} className="flex w-full items-center gap-2.5 rounded-lg px-3 py-1.5 text-left text-[13px] text-ink-soft hover:bg-mist hover:text-ink">
+                <ArrowLeftRight className="size-3.5" /> {p.label}
+              </button>
+            ))}
             <button
               onClick={() => {
                 resetDemo();
@@ -550,11 +569,11 @@ function StatusBar() {
 
 /* ------------------------------ Mobile tabs -------------------------- */
 
-function MobileTabs({ role }: { role: "client" | "consultant" }) {
+function MobileTabs({ role }: { role: Zone }) {
   const pathname = usePathname();
-  const base = role === "consultant" ? "/consultant" : "/espace";
+  const base = ZONE_BASE[role];
   const tabs = [
-    { href: base, label: "Accueil", icon: role === "consultant" ? Briefcase : Home },
+    { href: base, label: "Accueil", icon: role === "client" ? Home : Briefcase },
     { href: `${base}/dossiers`, label: "Dossiers", icon: FolderClosed },
     { href: `${base}/plan-action`, label: "Actions", icon: KanbanSquare },
     { href: `${base}/messagerie`, label: "Messages", icon: MessageSquare },
@@ -583,7 +602,7 @@ function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void 
   const [q, setQ] = useState("");
   const [idx, setIdx] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
-  const base = user?.role === "consultant" ? "/consultant" : "/espace";
+  const base = user ? ZONE_BASE[zoneOf(user.role)] : "/espace";
 
   useEffect(() => {
     if (open) {

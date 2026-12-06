@@ -14,12 +14,22 @@ npm run dev        # http://localhost:3000
 npm run build && npm start
 ```
 
-Comptes de démonstration (écran de connexion) :
+Une seule adresse pour tous ; après connexion, chaque rôle est aiguillé vers son interface.
 
-- **Client** : Sophie Lemaire — Atelier Ravel (12 dossiers, 48 documents)
-- **Consultant Alterinno** : Claire Morel — administre Atelier Ravel et Coopérative Ondine
+| Profil de démo | Rôle | Interface | Périmètre |
+|---|---|---|---|
+| Lucie | `super_admin` | `/admin` | Toutes les entreprises, utilisateurs, consultants, historique |
+| Claire Morel | `consultant` | `/consultant` | Atelier Ravel, Coopérative Ondine (pas Maison Lisière) |
+| Sophie Lemaire | `client_admin` | `/espace` | Atelier Ravel + gestion de son équipe |
+| Marc Delorme | `client_member` | `/espace` | Atelier Ravel, sans gestion d'équipe ni suppression |
 
-Google, Apple et e-mail ouvrent tous le compte de démonstration choisi. Le menu utilisateur permet de basculer client ⇄ consultant et de **réinitialiser la démo**.
+Google, Apple et e-mail ouvrent le profil choisi. Le menu de l'avatar permet de **changer de profil** et de **réinitialiser la démo**.
+
+```bash
+npm test   # tests d'isolation entre entreprises et entre rôles
+```
+
+Le schéma cible de production (tables, RLS, politiques Storage) est dans `supabase/migrations/0001_multi_roles.sql` — non appliqué dans la démo.
 
 ## Stack
 
@@ -30,8 +40,9 @@ Next.js 16 (App Router, Turbopack) · TypeScript · Tailwind CSS 4 · Framer Mot
 ```
 app/
   connexion/            écran de connexion (Google / Apple / e-mail simulés)
-  espace/…              espace client (14 pages)
-  consultant/…          espace consultant (12 pages)
+  admin/…               interface administrateur (super_admin)
+  espace/…              espace client (client_admin, client_member)
+  consultant/…          espace consultant (entreprises attribuées)
 proxy.ts                protection des routes privées (rôle client / consultant)
 components/
   shell/                sidebar, header, recherche ⌘K, notifications, barre d'état

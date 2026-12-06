@@ -6,6 +6,7 @@ import { useMemo, useState } from "react";
 import { Badge, Button, EASE, EmptyState, Field, IconButton, Input, Modal, PageHeader, Panel, Select, Textarea, cx, toast } from "@/components/ui";
 import { fmtDate, fmtDay, fmtTime } from "@/lib/format";
 import { useWorkspace } from "@/lib/hooks";
+import { isStaff } from "@/lib/permissions";
 import { useStore } from "@/lib/store";
 import type { Appointment } from "@/lib/types";
 
@@ -48,7 +49,7 @@ export function AppointmentsView() {
   }, []);
 
   if (!ws || !user) return null;
-  const consultant = user.role === "consultant";
+  const consultant = isStaff(user.role);
 
   const submit = () => {
     if (!consultant && slots.size === 0) return;

@@ -26,7 +26,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type
 import { formatBytes, KIND_STYLE, sanitizeName } from "@/lib/files";
 import { fmtDate, fmtRelative } from "@/lib/format";
 import { useVisibleFiles, useWorkspace } from "@/lib/hooks";
-import { canEditFile, canManageFolder, canWriteFolder } from "@/lib/permissions";
+import { canEditFile, canManageFolder, canWriteFolder, isStaff } from "@/lib/permissions";
 import { useStore } from "@/lib/store";
 import type { FileItem, Folder } from "@/lib/types";
 import { Badge, Button, EASE, EmptyState, Field, IconButton, Input, Modal, Segmented, Select, Toggle, cx, toast } from "../ui";
@@ -649,7 +649,7 @@ function ContextMenu({
           <div className="my-1 h-px bg-line" />
           <Item icon={<Pencil className="size-4" />} label="Renommer" disabled={!canEdit} onClick={() => onRename(t)} />
           {t.type === "file" && <Item icon={<FolderInput className="size-4" />} label="Déplacer vers…" disabled={!canEdit} onClick={() => onMove(t.item)} />}
-          {t.type === "file" && user.role === "consultant" && (
+          {t.type === "file" && isStaff(user.role) && (
             <Item
               icon={t.item.sharedWithClient ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
               label={t.item.sharedWithClient ? "Masquer au client" : "Partager avec le client"}
@@ -721,7 +721,7 @@ function PreviewPanel({ file, onClose, onDownload, onAction }: { file: FileItem;
                 </div>
               ))}
             </dl>
-            {user.role === "consultant" && (
+            {isStaff(user.role) && (
               <div className="flex items-center justify-between rounded-lg border border-line px-3.5 py-3">
                 <div>
                   <p className="text-[13px] font-semibold">Visible par le client</p>

@@ -2,10 +2,13 @@
 
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-import { DEMO_USERS, seedWorkspaces } from "./seed";
+import { DEMO_USERS, seedAudit, seedWorkspaces } from "./seed";
 import type { SessionInfo } from "./auth";
 import { uid } from "./format";
 import type {
+  AppRole,
+  AuditEntry,
+  Role,
   ActionItem,
   ActionStatus,
   Appointment,
@@ -29,8 +32,10 @@ interface State {
   session: SessionInfo | null;
   users: User[];
   workspaces: Record<string, Workspace>;
-  /** Espace actuellement administré par le consultant. */
+  /** Espace actuellement administré par le consultant ou l'administratrice. */
   activeWorkspaceId: string | null;
+  /** Historique des opérations (journal d'audit, en ajout seul). */
+  audit: AuditEntry[];
 
   setSession: (s: SessionInfo | null) => void;
   setActiveWorkspace: (id: string) => void;
@@ -63,7 +68,7 @@ interface State {
   // Communication
   markNotificationRead: (wsId: string, id: string, read?: boolean) => void;
   markAllNotificationsRead: (wsId: string) => void;
-  sendMessage: (wsId: string, convId: string, role: User["role"], author: string, body: string, attachmentName?: string) => void;
+  sendMessage: (wsId: string, convId: string, role: Role, author: string, body: string, attachmentName?: string) => void;
   markConversationRead: (wsId: string, convId: string) => void;
   addContactRequest: (wsId: string, r: Omit<ContactRequest, "id" | "workspaceId" | "createdAt" | "status">) => void;
   setContactStatus: (wsId: string, id: string, status: ContactRequest["status"]) => void;
@@ -75,6 +80,13 @@ interface State {
   // Compte
   revokeSession: (wsId: string, id: string) => void;
   setPref: (wsId: string, key: string, value: boolean) => void;
+
+  // Administration
+  addAudit: (e: Omit<AuditEntry, "id" | "at">) => void;
+  setAssignment: (consultantId: string, wsId: string, on: boolean) => void;
+  inviteUser: (input: { firstName: string; lastName: string; email: string; role: AppRole; workspaceId?: string; title?: string }) => string;
+  setUserRole: (id: string, role: AppRole) => void;
+  setUserStatus: (id: string, status: User["status"]) => void;
 
   // Consultant
   createWorkspace: (input: { company: string; sector: string; contactName: string; contactEmail: string; mission: string }) => string;
@@ -89,10 +101,46 @@ export const useStore = create<State>()(
       users: DEMO_USERS,
       workspaces: seedWorkspaces(),
       activeWorkspaceId: "ws-ravel",
+      audit: seedAudit(),
 
       setSession: (session) => set({ session }),
       setActiveWorkspace: (id) => set({ activeWorkspaceId: id }),
-      resetDemo: () => set({ users: DEMO_USERS, workspaces: seedWorkspaces(), activeWorkspaceId: "ws-ravel" }),
+      resetDemo: () => set({ users: DEMO_USERS, workspaces: seedWorkspaces(), activeWorkspaceId: "ws-ravel", audit: seedAudit() }),
+
+      addAudit: (e) => set((s) => ({ audit: [{ ...e, id: uid("au"), at: now() }, ...s.audit].slice(0, 300) })),
+      setAssignment: (consultantId, wsId, on) =>
+        set((s) => ({
+          users: s.users.map((u) =>
+            u.id === consultantId
+              ? { ...u, workspaceIds: on ? [...new Set([...(u.workspaceIds ?? []), wsId])] : (u.workspaceIds ?? []).filter((x) => x !== wsId) }
+              : u,
+          ),
+        })),
+      inviteUser: ({ firstName, lastName, email, role, workspaceId, title }) => {
+        const id = uid("u");
+        const ws = workspaceId ? get().workspaces[workspaceId] : undefined;
+        set((s) => ({
+          users: [
+            ...s.users,
+            {
+              id,
+              role,
+              status: "invité",
+              firstName,
+              lastName,
+              email,
+              title: title ?? "",
+              company: ws?.company ?? "Alterinno",
+              workspaceId: role === "client_admin" || role === "client_member" ? workspaceId : undefined,
+              workspaceIds: role === "consultant" ? [] : undefined,
+              avatarColor: role === "consultant" ? "berry" : "teal",
+            },
+          ],
+        }));
+        return id;
+      },
+      setUserRole: (id, role) => set((s) => ({ users: s.users.map((u) => (u.id === id ? { ...u, role } : u)) })),
+      setUserStatus: (id, status) => set((s) => ({ users: s.users.map((u) => (u.id === id ? { ...u, status } : u)) })),
       updateUser: (id, p) => set((s) => ({ users: s.users.map((u) => (u.id === id ? { ...u, ...p } : u)) })),
 
       patch: (wsId, fn) =>
@@ -250,8 +298,8 @@ export const useStore = create<State>()(
         set((s) => ({
           workspaces: { ...s.workspaces, [id]: ws },
           users: [
-            ...s.users.map((u) => (u.role === "consultant" ? { ...u, workspaceIds: [...(u.workspaceIds ?? []), id] } : u)),
-            { id: uid("u"), role: "client", firstName: contactName.split(" ")[0], lastName: contactName.split(" ").slice(1).join(" "), email: contactEmail, title: "Dirigeant", company, workspaceId: id, avatarColor: "ink" },
+            ...s.users,
+            { id: uid("u"), role: "client_admin", status: "invité", firstName: contactName.split(" ")[0], lastName: contactName.split(" ").slice(1).join(" "), email: contactEmail, title: "Dirigeant", company, workspaceId: id, avatarColor: "ink" },
           ],
           activeWorkspaceId: id,
         }));
@@ -259,12 +307,13 @@ export const useStore = create<State>()(
       },
     }),
     {
-      name: "alterinno-client-hub:v1",
+      name: "alterinno-client-hub:v2",
       storage: createJSONStorage(() => localStorage),
       partialize: (s) => ({
         session: s.session,
         users: s.users,
         activeWorkspaceId: s.activeWorkspaceId,
+        audit: s.audit,
         // Les URL objet des fichiers déposés n'ont de sens que pendant la session.
         workspaces: Object.fromEntries(
           Object.entries(s.workspaces).map(([k, w]) => [k, { ...w, files: w.files.map(({ localPreviewUrl, ...f }) => f) }]),

@@ -1,13 +1,14 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowLeft, ArrowRight, Briefcase, Eye, EyeOff, FolderClosed, Lock, UserRound } from "lucide-react";
+import { ArrowLeft, ArrowRight, Eye, EyeOff, FolderClosed, Lock } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { BootScreen } from "@/components/boot-screen";
 import { Logo, LogoMark } from "@/components/logo";
-import { Button, EASE, Field, Input, Modal, Segmented, cx, toast } from "@/components/ui";
-import { auth, type AuthMethod } from "@/lib/auth";
+import { Button, EASE, Field, Input, Modal, cx } from "@/components/ui";
+import { DEMO_ACCOUNTS, auth, type AuthMethod, type DemoProfile } from "@/lib/auth";
+import { ZONE_BASE, zoneOf } from "@/lib/permissions";
 import { useStore } from "@/lib/store";
 
 function GoogleIcon() {
@@ -30,11 +31,18 @@ function AppleIcon() {
 
 type View = "signin" | "forgot";
 
+const PROFILES: { id: DemoProfile; name: string; role: string }[] = [
+  { id: "super_admin", name: "Lucie", role: "Administratrice Alterinno" },
+  { id: "consultant", name: "Claire Morel", role: "Consultante" },
+  { id: "client_admin", name: "Sophie Lemaire", role: "Client · administratrice" },
+  { id: "client_member", name: "Marc Delorme", role: "Client · membre" },
+];
+
 export default function ConnexionPage() {
   const router = useRouter();
   const setSession = useStore((s) => s.setSession);
   const [view, setView] = useState<View>("signin");
-  const [profile, setProfile] = useState<"client" | "consultant">("client");
+  const [profile, setProfile] = useState<DemoProfile>("client_admin");
   const [email, setEmail] = useState("sophie.lemaire@atelier-ravel.fr");
   const [password, setPassword] = useState("demo-alterinno");
   const [showPwd, setShowPwd] = useState(false);
@@ -46,9 +54,9 @@ export default function ConnexionPage() {
   const [resetEmail, setResetEmail] = useState("");
   const [resetSent, setResetSent] = useState(false);
 
-  const pickProfile = (p: "client" | "consultant") => {
+  const pickProfile = (p: DemoProfile) => {
     setProfile(p);
-    setEmail(p === "client" ? "sophie.lemaire@atelier-ravel.fr" : "claire.morel@alterinno.fr");
+    setEmail(DEMO_ACCOUNTS[p].email);
   };
 
   async function signIn(method: AuthMethod, e?: FormEvent) {
@@ -60,7 +68,8 @@ export default function ConnexionPage() {
       setSession(session);
       setBooting(true);
       const suite = new URLSearchParams(window.location.search).get("suite");
-      const base = session.role === "consultant" ? "/consultant" : "/espace";
+      // Aiguillage par rôle (en production : rôle lu côté serveur après authentification).
+      const base = ZONE_BASE[zoneOf(session.role)];
       setTimeout(() => router.replace(suite?.startsWith(base) ? suite : base), 900);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Connexion impossible.");
@@ -98,16 +107,25 @@ export default function ConnexionPage() {
                 <p className="mt-2 text-[14.5px] leading-relaxed text-mute">Retrouvez vos documents, vos échanges et le suivi de votre accompagnement.</p>
 
                 <div className="mt-7">
-                  <p className="mb-2 text-[12px] font-semibold text-ink-soft">Compte de démonstration</p>
-                  <Segmented
-                    label="Profil de démonstration"
-                    value={profile}
-                    onChange={pickProfile}
-                    options={[
-                      { value: "client", label: "Client", icon: <UserRound className="size-3.5" /> },
-                      { value: "consultant", label: "Consultant Alterinno", icon: <Briefcase className="size-3.5" /> },
-                    ]}
-                  />
+                  <p className="mb-2 text-[12px] font-semibold text-ink-soft">Compte de démonstration — même adresse pour tous, aiguillage selon le rôle</p>
+                  <div role="radiogroup" aria-label="Profil de démonstration" className="grid grid-cols-2 gap-2">
+                    {PROFILES.map((p) => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={profile === p.id}
+                        onClick={() => pickProfile(p.id)}
+                        className={cx(
+                          "rounded-lg border px-3 py-2 text-left transition-[border-color,background,box-shadow] duration-150",
+                          profile === p.id ? "border-teal bg-teal-wash/60 shadow-[0_0_0_3px_rgb(64_191_192/0.15)]" : "border-line hover:border-line-strong",
+                        )}
+                      >
+                        <span className="block text-[13px] font-semibold text-ink">{p.name}</span>
+                        <span className="block text-[11.5px] text-mute">{p.role}</span>
+                      </button>
+                    ))}
+                  </div>
                 </div>
 
                 <div className="mt-6 grid gap-2.5">

@@ -5,7 +5,7 @@ import { AlertCircle, CheckCircle2, CloudUpload, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import { ACCEPT_ATTR, formatBytes, validateFile } from "@/lib/files";
 import { useStorage, useWorkspace } from "@/lib/hooks";
-import { canWriteFolder } from "@/lib/permissions";
+import { canWriteFolder, sideOf } from "@/lib/permissions";
 import { useStore } from "@/lib/store";
 import type { FileKind, Folder } from "@/lib/types";
 import { Button, EASE, Field, Select, cx, toast } from "../ui";
@@ -102,7 +102,7 @@ export function UploadPanel({ defaultFolderId, onDone, compact, initialFiles }: 
         name: d.file.name,
         kind: d.kind!,
         size: d.file.size,
-        ownerRole: user.role,
+        ownerRole: sideOf(user.role),
         ownerName: author,
         sharedWithClient: true,
         localPreviewUrl: d.kind === "png" || d.kind === "jpg" ? URL.createObjectURL(d.file) : undefined,
